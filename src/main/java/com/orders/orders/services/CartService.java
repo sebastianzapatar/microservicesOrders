@@ -1,5 +1,6 @@
 package com.orders.orders.services;
 
+import com.orders.orders.clients.ProductServiceClient;
 import com.orders.orders.dao.CartItemRepository;
 import com.orders.orders.dtos.CartItemRequest;
 import com.orders.orders.dtos.ProductResponse;
@@ -12,29 +13,30 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class CartService {
     private final CartItemRepository cartItemRepository;
+    private final ProductServiceClient productServiceClient;
 
     int attempt = 0;
 
     //    @CircuitBreaker(name = "productService", fallbackMethod = "addToCartFallBack")
     @Retry(name = "retryBreaker", fallbackMethod = "addToCartFallBack")
-    public boolean addToCart(String userId, CartItemRequest request) {
+    public boolean addToCart(String userID,CartItemRequest request) {
+        ProductResponse productOpt=productServiceClient.getProductDetails(request.getProductId());
+        if(productOpt==null || productOpt.getStockQuantity()<request.getQuantity()){
+            return false;
+        }
+
         System.out.println("ATTEMPT COUNT: " + ++attempt);
         // Look for product
-        ProductResponse productResponse = new ProductResponse();
-        if (productResponse == null || productResponse.getStockQuantity() < request.getQuantity())
-            return false;
 
-        int userResponse = 1;
-        if (userResponse == 0)
-            return false;
 
-        CartItem existingCartItem = cartItemRepository.findByUserIdAndProductId(userId, request.getProductId());
+        CartItem existingCartItem = cartItemRepository.findByUserIdAndProductId("1", request.getProductId());
         if (existingCartItem != null) {
             // Update the quantity
             existingCartItem.setQuantity(existingCartItem.getQuantity() + request.getQuantity());
@@ -43,7 +45,7 @@ public class CartService {
         } else {
             // Create new cart item
             CartItem cartItem = new CartItem();
-            cartItem.setUserId(userId);
+            cartItem.setUserId("1");
             cartItem.setProductId(request.getProductId());
             cartItem.setQuantity(request.getQuantity());
             cartItem.setPrice(BigDecimal.valueOf(1000.00));
@@ -59,7 +61,7 @@ public class CartService {
         return false;
     }
 
-    public boolean deleteItemFromCart(String userId, String productId) {
+    public boolean deleteItemFromCart(String userId, Long productId) {
         CartItem cartItem = cartItemRepository.findByUserIdAndProductId(userId, productId);
 
         if (cartItem != null){
