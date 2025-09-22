@@ -1,5 +1,6 @@
 package com.orders.orders.services;
 
+import com.orders.orders.config.RabbitMQConfiguration;
 import com.orders.orders.dao.OrderRepository;
 import com.orders.orders.dtos.OrderItemDTO;
 import com.orders.orders.dtos.OrderResponse;
@@ -9,6 +10,7 @@ import com.orders.orders.models.OrderItem;
 import com.orders.orders.models.OrderStatus;
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -22,7 +24,7 @@ import java.util.stream.Collectors;
 public class OrderService {
     private final CartService cartService;
     private final OrderRepository orderRepository;
-
+    private final RabbitTemplate rabbitTemplate;
 
     public Optional<OrderResponse> createOrder(String userId) {
         // Validate for cart items
@@ -67,7 +69,8 @@ public class OrderService {
 
         // Publish order created event
 
-
+        rabbitTemplate.convertAndSend("order.exchange", "order.created",
+                Map.of("orderId",savedOrder.getId(),"status","CREATED"));
         return Optional.of(mapToOrderResponse(savedOrder));
     }
 
