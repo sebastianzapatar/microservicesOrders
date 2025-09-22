@@ -69,7 +69,7 @@ public class OrderService {
 
         // Publish order created event
 
-        rabbitTemplate.convertAndSend("order.exchange", "order.created",
+        rabbitTemplate.convertAndSend("orders.exchange", "orders.created",
                 Map.of("orderId",savedOrder.getId(),"status","CREATED"));
         return Optional.of(mapToOrderResponse(savedOrder));
     }
